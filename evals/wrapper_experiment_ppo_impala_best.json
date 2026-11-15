@@ -1,0 +1,171 @@
+{
+ "model": "models/rebench/ppo_impala_best.zip",
+ "recurrent": false,
+ "results": [
+  {
+   "mode": "baseline",
+   "cooldown": 0,
+   "max_x_px": 1250.527099609375,
+   "final_x_px": 1250.527099609375,
+   "final_y_px": -568.8,
+   "enemies_within_80px": [],
+   "steps": 89,
+   "return": 77.15794372558594,
+   "cleared": false,
+   "termination": "death",
+   "elapsed_s": 10.93
+  },
+  {
+   "mode": "macro_edge",
+   "cooldown": 0,
+   "max_x_px": 357.95703125,
+   "final_x_px": 357.95703125,
+   "final_y_px": -550.7,
+   "enemies_within_80px": [
+    [
+     8.0,
+     70.7,
+     160
+    ]
+   ],
+   "steps": 29,
+   "return": 21.372314453125,
+   "cleared": false,
+   "termination": "death",
+   "elapsed_s": 3.29
+  },
+  {
+   "mode": "stride_cooldown",
+   "cooldown": 1,
+   "max_x_px": 1250.527099609375,
+   "final_x_px": 1250.527099609375,
+   "final_y_px": -568.8,
+   "enemies_within_80px": [],
+   "steps": 89,
+   "return": 77.15794372558594,
+   "cleared": false,
+   "termination": "death",
+   "elapsed_s": 10.04
+  },
+  {
+   "mode": "stride_cooldown",
+   "cooldown": 2,
+   "max_x_px": 1121.1884765625,
+   "final_x_px": 1121.1884765625,
+   "final_y_px": -566.7,
+   "enemies_within_80px": [
+    [
+     10.3,
+     86.7,
+     160
+    ]
+   ],
+   "steps": 78,
+   "return": 69.07427978515625,
+   "cleared": false,
+   "termination": "death",
+   "elapsed_s": 9.47
+  },
+  {
+   "mode": "stride_cooldown",
+   "cooldown": 3,
+   "max_x_px": 1121.1884765625,
+   "final_x_px": 1121.1884765625,
+   "final_y_px": -566.7,
+   "enemies_within_80px": [
+    [
+     10.3,
+     86.7,
+     160
+    ]
+   ],
+   "steps": 78,
+   "return": 69.07427978515625,
+   "cleared": false,
+   "termination": "death",
+   "elapsed_s": 9.05
+  },
+  {
+   "mode": "stride_cooldown",
+   "cooldown": 4,
+   "max_x_px": 1121.1884765625,
+   "final_x_px": 1121.1884765625,
+   "final_y_px": -566.7,
+   "enemies_within_80px": [
+    [
+     10.3,
+     86.7,
+     160
+    ]
+   ],
+   "steps": 78,
+   "return": 69.07427978515625,
+   "cleared": false,
+   "termination": "death",
+   "elapsed_s": 8.95
+  },
+  {
+   "mode": "stride_cooldown",
+   "cooldown": 5,
+   "max_x_px": 1121.1884765625,
+   "final_x_px": 1121.1884765625,
+   "final_y_px": -566.7,
+   "enemies_within_80px": [
+    [
+     10.3,
+     86.7,
+     160
+    ]
+   ],
+   "steps": 78,
+   "return": 69.07427978515625,
+   "cleared": false,
+   "termination": "death",
+   "elapsed_s": 9.51
+  }
+ ],
+ "provenance": {
+  "schema": 1,
+  "recorded_at_utc": "2026-11-15T16:39:36+00:00",
+  "git": {
+   "commit": "1dbb5fe7a4a96a8e34e94199e8057bbd3c67ea6e",
+   "dirty": true
+  },
+  "files": {
+   "rom": {
+    "path": "data/0479 - New Super Mario Bros. (Europe) (En,Fr,De,Es,It).nds",
+    "sha1": "b0f7886720e842ed922569e1bb5c39c0fa090331",
+    "bytes": 33554432
+   },
+   "state": {
+    "path": "data/0479 - New Super Mario Bros. (Europe) (En,Fr,De,Es,It).ds1",
+    "sha1": "16b5e0124e51e146284fc04940072adf3fdb9c0d",
+    "bytes": 2353702
+   }
+  },
+  "python": "3.11.9",
+  "platform": "Windows-10-10.0.26200-SP0",
+  "packages": {
+   "numpy": "2.4.6",
+   "torch": "2.5.1+cu121",
+   "torchvision": null,
+   "py-desmume": "0.0.9",
+   "gymnasium": "0.29.1",
+   "stable-baselines3": "2.2.1",
+   "sb3-contrib": "2.2.1",
+   "opencv-python": "5.0.0.93",
+   "ndspy": "4.2.0",
+   "mlflow": "2.11.1",
+   "tensorboard": "2.21.0",
+   "sheeprl": null
+  },
+  "argv": [
+   "eval_wrapper_experiment.py",
+   "--model",
+   "models/rebench/ppo_impala_best.zip",
+   "--out",
+   "evals/wrapper_experiment_ppo_impala_best.json"
+  ],
+  "model": "models/rebench/ppo_impala_best.zip"
+ }
+}

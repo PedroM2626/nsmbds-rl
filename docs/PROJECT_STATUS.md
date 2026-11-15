@@ -48,8 +48,8 @@ older summaries, including 4am's inconsistent table.
 | PINN metrics | `evals/pinn_worldmodel_metrics.json` reports 431.07 px average open-loop drift at an average 29.37-frame horizon on the above 8-1 test partition. The 108 drift samples are windows, not 108 independent episodes; earlier and later drift results cannot establish a controlled reduction. |
 | Course geometry and collision | The ROM parser reads course structure, while static solidity, `BG_chk` bindings and some moving surfaces remain incomplete. The legacy planner's coverage guard does not establish whole-game geometry. |
 | Terminal detection | The legacy horizontal fallback is frozen for parity but can misclassify multi-area routes. `MultiAreaMarioEnv` checks area identity and pole contact/slide; the measured 3-1 and 7-1 captures did not set the raw clear byte at capture. |
-| Benchmark comparability | The legacy n=30 pixel/RAM rows differ in action mapping and reward. The v2 re-benchmark ([4az](#4az-v2-unified-re-benchmark-every-historical-architecture-under-one-ruler-2026-11-01)) re-trains every historical architecture under v2 actions and the potential reward, single seed. No PPO-family arm samples a 1-1 clear in more than 3/30 episodes, and most arms are not separable within one seed. NE-Dreamer and SheepRL DreamerV3 were not re-run because of dependency conflicts. |
-| Reproducibility | New evaluations are required to carry provenance; some existing metrics and logs lack it even after the requirement was introduced. `tools/audit_evals.py` checks presence, not dates or field validity. Only the ROM is needed: savestates are rebuilt from it (`tools/make_states.py`, [4ba](#4ba-savestates-rebuilt-from-the-rom-alone-4gs-headless-boot-stall-retracted-2026-11-01)). On the rebuilt states, 1-1, 2-1, 4-1, 5-1, 6-1 and 8-1 replay their published runs exactly. 1-2 and 7-1 keep the same clears with small differences, and the 3-1 routes fail. 30/39 re-benchmark evaluations are identical; 9 pixel ones differ through the reference state's stale first frame. Check `tools/check_env.py` for dependency differences. |
+| Benchmark comparability | The legacy n=30 pixel/RAM rows differ in action mapping and reward. The v2 re-benchmark ([4az](#4az-v2-unified-re-benchmark-every-historical-architecture-under-one-ruler-2026-11-01)) re-trains every historical architecture under v2 actions and the potential reward: seed 0 for all arms, two to three seeds for five. No seed-0 checkpoint samples a 1-1 clear in more than 3/30 episodes (5/30 over all checkpoints), and most arms are not separable. The World Models argmax clears do not survive a correctly rendered first frame ([4bd](#4bd-corrections-to-4az4bc-stale-conclusions-an-overstated-determinism-claim-and-the-evidence-behind-4bc-2026-11-15)). NE-Dreamer ran in a separate venv but crashed before saving a checkpoint, so it has no row; SheepRL DreamerV3 was not run. |
+| Reproducibility | New evaluations are required to carry provenance; some existing metrics and logs lack it even after the requirement was introduced. `tools/audit_evals.py` checks presence, not dates or field validity. Only the ROM is needed: savestates are rebuilt from it (`tools/make_states.py`, [4ba](#4ba-savestates-rebuilt-from-the-rom-alone-4gs-headless-boot-stall-retracted-2026-11-01)). On the rebuilt states 1-1, 2-1, 4-1, 5-1, 6-1 and 8-1 replay their published runs exactly; 1-2, 3-1 and 7-1 are checked against ROM-built contracts (`evals/rom/`) because the reference runs differ in detail. Independent builds replay identically but are **not** byte-identical (459–587 of 11.2 M bytes, 4bd). 34/39 re-benchmark evaluations are identical on the rebuilt 1-1 state; 5 pixel ones differ. Check `tools/check_env.py` for dependency differences. |
 
 Sections 1–3 are historical snapshots. Sections 4a onward are a chronological
 lab notebook: corrections are recorded in later sections and notices, without
@@ -3381,6 +3381,10 @@ file) and the parity contract passed, in 2 min 23 s of wall time.
 
 ## 4bb. Pixel-reset frame correction, state RNG pinning, Causal Transformer attention NaN resolution and seed robustness (2026-11-02)
 
+> **Corrected by 4bd (2026-11-15):** "bit-exact state generation" (§2) is retracted (builds are
+> outcome-identical, not byte-identical); the NaN attribution (§3), the NatureCNN ranking (§4)
+> and the NE-Dreamer summary (§5) are qualified there.
+
 **Question.** Can the remaining discrepancies between GUI-made reference savestates and ROM-built states be eliminated, the Transformer NaN failure resolved mathematically, and the ranking of visual representation models validated across training seeds?
 
 **1. Initial Framebuffer Correction in Pixel Environments (`src/dual_obs_env.py`).**
@@ -3430,6 +3434,10 @@ When running multi-worker training pipelines (`run_rebench.py --parallel 5 --num
 ---
 
 ## 4bc. Deterministic Action Collapse, Physics Diagnostics, and the Rising-Edge Action Wrapper (2026-11-03)
+
+> **Qualified by 4bd (2026-11-15):** the traces now exist as `evals/collapse_trace_*.json`; the
+> 0.54 probability, the ">2,000 px" mean, "Pit 1 at 1,040 px" and the "theoretical insight" are
+> corrected or downgraded to hypotheses there.
 
 **Question.** Why do PPO policies that achieve stochastic clears (up to 7/90 clears, peak 4,032 px) collapse deterministically to identical failure points (1,250.5 px and 336.5 px), and can an Action Wrapper enforcing rising-edge semantics resolve the greedy evaluation barrier?
 
@@ -3492,6 +3500,115 @@ Evaluated under single-emulator-per-process isolation:
 1. A post-hoc action wrapper on a greedy feedforward policy cannot replace state-conditioned jump timing: enforcing a static cooldown ($k \ge 2$) delays jump initiation indiscriminately, causing the agent to walk off the edge into Pit 1 ($x = 1,040\text{ px}$).
 2. Pure `macro_edge` fails deterministically at Goomba 1 ($358\text{ px}$) because a greedy policy that never emits a non-jump action never re-arms its jump edge.
 3. This establishes a theoretical insight for platformer RL: **feedforward policies trained with entropy regularization rely on action entropy as an implicit phase modulator**. When entropy is zeroed during deterministic evaluation, the policy collapses into rigid periodic trajectories. Resolving deterministic clear performance in feedforward agents requires training under explicit stride conditioning or temporal action persistence.
+
+---
+
+## 4bd. Corrections to 4az–4bc: stale conclusions, an overstated determinism claim, and the evidence behind 4bc (2026-11-15)
+
+**Why.** 4bb and 4bc were written after 4az and changed several of its
+numbers, but the README §18 prose, the executive summary and some of their own
+sentences kept the earlier conclusions. 4bc also rests on trace scripts that
+were never committed. This section re-measured what could be re-measured and
+lists what is retracted, what is confirmed and what stays open. Sections 4az–4bc
+are left as era records; the README §18 prose and the executive summary, which
+are meant to be current, were corrected.
+
+**Retracted or corrected.**
+
+| Where | Statement | Measured | Status |
+| --- | --- | --- | --- |
+| README §18 (4az table) and the executive summary | "No PPO-family policy samples a clear more than 3 times in 30" | Over all checkpoints including extra seeds the maximum is **5/30** (`ppo_naturecnn_s2_final`); among the 28 seed-0 checkpoints it is 3/30 | corrected; the 4az sentence stays as the single-seed record |
+| README §18 point 1 | 14 clears in 840 sampled episodes | **12 of 840** after the 4bb re-measurement with a correctly rendered first frame (`rppo_curl_best` 1→0, `rppo_icm_ae_best` 2→1) | corrected |
+| README §18 point 5, 4az table | World Models GA and sep-CMA-ES clear 1-1 under argmax | Only with the reference state's stored first frame. With the first frame rendered by the core: GA dies at 353.9 px (34 steps), sep-CMA-ES at 1,250.5 px (82 steps). Only the first pixel observation changed (RAM and later frames were checked identical) | retracted as a result about the controllers' robustness |
+| 4bb §2 | "independent builds yield 100% bit-exact state generation across all 10 courses" | Two independent builds of each of the 10 courses differ in **459–587 of 11,162,372 bytes** (5-1: 11,176,781), in savestate chunks 4, 61 and 130; main RAM differs in 2 words (0x023FFDE8, 0x023FFDEC, the top of RAM). Not identified; the clock is a candidate. A third build of 3-1_main and 7-1 also differed in chunk 90 (~840,000 bytes). Every published contract replays identically on both builds of all 10 courses (`tools/make_states.py --verify`) | retracted; the correct statement is **outcome-identical, not byte-identical** (`evals/state_build_determinism.json`) |
+| 4bb §1 | "25 of 29 re-benchmark evaluations bit-identical at step 0" | After the RNG pin, **34 of 39** evaluations are identical episode by episode on the built 1-1 state. The built state is not bit-identical to the reference either: RAM observations differ in the camera term from step 16 and a few HUD pixels from step 18 | superseded |
+| 4bb §3 | NaN caused by the memory-efficient SDPA kernel "when handling padded sliding attention windows (`train_window=16`)" | Autograd anomaly mode located the first NaN in `ScaledDotProductEfficientAttentionBackward0` (the parameters were finite at the start of that update, checked at every rollout). Three changes were made together: windowed training pass, no dropout, `math` attention. A run with the first two still diverged at 18,408 steps (an instrumented repeat at 27,648). Adding `math` attention let seeds 0 and 1 finish 100k steps. Which of the three is needed beyond "not the first two alone" is not isolated | wording corrected |
+| 4bb §4 | NatureCNN "highest across-seed progress" as a key finding | Seed means 1,854 / 1,763 / 2,523 px, sd 415 px, 95% CI half-width about 1,030 px. Welch tests against CURL and RAM-23: p = 0.066 and 0.096 (uncorrected, n = 3 each) | not significant at 0.05 |
+| 4bb §5 | NE-Dreamer "pilot ... 480 episodes" | 480 episodes and 97,752 env steps in the episode log, of which 101 episodes cleared *during training*. The crash is an access violation in `desmume_cycle`. No checkpoint was saved; `metrics.jsonl` ends at step 21,438 (unexplained). No row in the benchmark table | clarified, still open |
+
+**4bc: what reproduces and what does not.**
+`tools/trace_collapse.py` (new) reruns the traces behind 4bc and stores them
+(`evals/collapse_trace_ppo_naturecnn_s2_best.json`,
+`evals/collapse_trace_rppo_impala_curl_final.json`).
+`tools/eval_wrapper_experiment.py` now writes
+`evals/wrapper_experiment_*.json`.
+
+Confirmed by the committed traces:
+- `ppo_naturecnn_s2_best` under argmax picks action 4 (RIGHT+X+A) on 89 of 89
+  steps and dies at 1,250.5 px, y = −568.8 px, step 89. Its nine landings are at
+  161.6, 295.0, 535.0, 609.2, 738.5, 855.0, 1,017.0, 1,056.0 and 1,250.5 px;
+  the pit in the ROM geometry census is columns 76–77, i.e. x = 1,216–1,248 px.
+- `rppo_impala_curl_final` picks action 4 on 206 steps and LEFT (5) on exactly 3
+  (steps 52, 59, 60). Its landing there is at 1,042.9 px instead of 1,056.0, and
+  it clears (4,028.0 px, 209 steps).
+- Sampled seed 106 reaches 2,551.9 px. The actions around 1,090–1,330 px
+  include 3, 0, 6, 5, 4, 2, not only dashes.
+- The wrapper table reproduces exactly in max x, steps and termination for all
+  21 configurations (three checkpoints × seven). The two feed-forward
+  checkpoints give identical rows, which is plausible for two always-action-4
+  policies but is a coincidence of the traces, not a proven equivalence.
+
+Wrong or unsupported in 4bc:
+- "P(action 4) ≈ 0.54". Over the whole argmax run the mean is **0.490** (action
+  2: 0.164, 6: 0.115, 7: 0.078, 1: 0.059, 3: 0.043, 0: 0.038, 5: 0.013). The 0.54
+  matches a 35-step average, not stated as such.
+- "Stochastic policies reach average distances over 2,000 px". That is
+  `ppo_naturecnn_s2_final` (2,523.4 px, 5/30), not the traced `s2_best`
+  (1,121.2 px in `eval_ppo_naturecnn_s2_best.json`; 1,231.6 px over the 30
+  seeds 100–129 of the trace, 0 clears, 6 episodes past 2,000 px).
+  `trace_collapse.py` seeds each episode separately, `eval_rebench.py` seeds three
+  blocks, so clears differ: IMPALA+CURL `final` gives 0/30 in the trace and 3/30 in
+  the evaluation. A sample of 30 is not stable for a 10% event.
+- The touchdown list names six of the nine landings.
+- "Pit 1 (x = 1,040 px)". The ROM census has four pits, the first at
+  1,216 px. The NatureCNN deaths with cooldown 2–5 are at x = 1,121.2 px with
+  y = −566.7 px, the same depth as the pit deaths (−568.8 px), 95 px before the
+  first census pit. What kills Mario there is **not resolved**.
+- "Goomba 1" for the `macro_edge` death at 358.0 px: the logged state is an
+  enemy of type 160 at dx = 8.0 px, dy = 70.7 px, y = −550.7 px, which fits a
+  contact but was not checked against the type table.
+- "Establishes a theoretical insight ... policies rely on action entropy as an
+  implicit phase modulator" and "requires training under explicit stride
+  conditioning". The evidence is two traced checkpoints and one level. It is a
+  **hypothesis**; neither the remedy nor that the other 26 argmax failures
+  share the mechanism has been tested.
+- The statement that `MarioNdsEnv` (src/env.py) keeps Mario permanently
+  grounded without the release pulse was not re-measured here.
+
+Wrapper results on the committed checkpoints (x and y at the last step):
+
+| Configuration | NatureCNN s2 `best` and IMPALA `best` | RPPO IMPALA+CURL `final` |
+| --- | --- | --- |
+| baseline | 1,250.5 px, y −568.8, death, 89 steps | 4,028.0 px, clear, 209 steps |
+| `macro_edge` | 358.0 px, y −550.7, death, 29 steps, enemy type 160 at dx 8 | same |
+| `stride_cooldown` 1 | as baseline | as baseline |
+| `stride_cooldown` 2–5 | 1,121.2 px, y −566.7, death, 78 steps | 1,250.5 px, y −566.7, death, 115 steps |
+
+**Determinism, as measured.** `tools/state_build_diff.py` compares two
+independent post-pin builds of the 10 courses. All 10 differ in a few hundred
+bytes and all 10 pass `tools/make_states.py --verify` on both builds (six
+exact against the published JSONs, four against the ROM-built contracts in
+`evals/rom/`). The built-state claim that the project can defend is: replaying
+a fixed action sequence or a deterministic policy gives the same outcome on any
+build. It cannot defend byte identity of the savestates themselves.
+
+**Still open.**
+- A second and third training seed for `rppo_impala_curl` (its seed-1 run
+  died of memory exhaustion at 76,912 steps) and a second seed for
+  `rppo_icm_ae`.
+- NE-Dreamer with periodic checkpoints and worker recycling, then an argmax and
+  sampled evaluation under the common protocol.
+- What kills the NatureCNN agent at 1,121.2 px under cooldown 2–5.
+- Whether the collapse mechanism holds for the other argmax failures
+  (1,250.5 px: 21 checkpoints; 336.5 px: 5).
+
+```
+.venv\Scripts\python.exe tools\trace_collapse.py --model models\rebench\ppo_naturecnn_s2_best.zip --algo ppo --out evals\collapse_trace_ppo_naturecnn_s2_best.json
+.venv\Scripts\python.exe tools\trace_collapse.py --model models\rebench\rppo_impala_curl_final.zip --algo rppo --out evals\collapse_trace_rppo_impala_curl_final.json
+.venv\Scripts\python.exe tools\eval_wrapper_experiment.py --model models\rebench\ppo_naturecnn_s2_best.zip --out evals\wrapper_experiment_ppo_naturecnn_s2_best.json
+.venv\Scripts\python.exe tools\make_states.py --course 1-1 --out scratch\a.ds1 --force
+.venv\Scripts\python.exe tools\state_build_diff.py DIR_A DIR_B --out evals\state_build_determinism.json
+```
 
 ---
 
@@ -3588,6 +3705,9 @@ evals/
   rebench/                       per-arm eval_*.json + *_training_log.json (4az)
   rebench_rom/                   the same evaluations on the ROM-built 1-1 state (4ba)
   rom_state_equivalence.json     built-vs-reference comparison, per course and per eval (4ba)
+  collapse_trace_*.json          4bd traces behind the deterministic-collapse analysis
+  wrapper_experiment_*.json      4bd RisingEdgeActionWrapper results with death position
+  state_build_determinism.json   4bd two builds of each course: bytes and chunks that differ
 
 tools/
   rebench_common.py              4az arm registry, v2 potential-reward envs, extractors
@@ -3599,6 +3719,8 @@ tools/
   make_states.py                 4ba build every savestate from the ROM (--verify)
   calibrate_state.py             4ba maintainer-only: match a built state to its reference
   rom_equivalence_report.py      4ba re-benchmark on built vs reference 1-1 state
+  trace_collapse.py              4bd argmax/sampled trace of one checkpoint -> evals/collapse_trace_*.json
+  state_build_diff.py            4bd byte/chunk diff of two independent state builds
   export_levels.py               Batch parser for all 191 levels
   build_dataset.py               Emits entities.csv and levels.jsonl
   extract_profiles.py            Scrapes 342 actor profiles from CC0 decomp

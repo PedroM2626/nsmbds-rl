@@ -86,8 +86,9 @@ The audit of the old PINN split is in §4ax; the corrected episode-stratified tr
 The learned-architecture comparison (every historical architecture re-trained
 under the potential reward and the v2 actions, single seed) is
 [§18](#18-v2-unified-re-benchmark--every-architecture-under-one-ruler) /
-PROJECT_STATUS §4az: under stochastic sampling, no gradient-trained arm clears
-1-1 in more than 3 of 30 episodes.
+PROJECT_STATUS §4az/§4bd: under stochastic sampling, no gradient-trained
+checkpoint clears 1-1 in more than 5 of 30 episodes (3 of 30 among the seed-0
+checkpoints).
 
 To replay the measured special-course routes or the imagination benchmark:
 
@@ -550,7 +551,7 @@ protocol and measures it with one evaluator (2026-11-01, PROJECT_STATUS §4az).
 | Actions | v2, 8 actions (X dash, A jump), frameskip 8 |
 | Reward | simple potential: $r_t=\max(0,x_t-\max_{s<t}x_s)/16 + 10\cdot\text{clear} - 1\cdot\text{death}$ |
 | Episode end | clear, death, timer, 1,000-step cap, or stall (< 2.5 px progress over 30 steps) |
-| Budget | 100,000 env steps per arm, 1 training seed (seed 0), 4 parallel emulators |
+| Budget | 100,000 env steps per arm, 4 parallel emulators. Seed 0 for every arm; seeds 1–2 for five arms (CURL, ICM+AE, Transformer, NatureCNN, RAM-23); the IMPALA+CURL arm has one seed |
 | PPO hyper-parameters | shared, not tuned per arm: lr 2.5e-4, n_steps 256, batch 64, 4 epochs, γ 0.99, GAE 0.95, clip 0.2, entropy 0.01 |
 | Checkpoints | `best` = weights at the training max-x record; `final` = weights after 100k steps; both evaluated |
 | Evaluation | 3 deterministic (argmax) episodes + 30 stochastic episodes (3 seed blocks × 10, seeds 100/200/300) |
@@ -637,70 +638,95 @@ Training-seed robustness (`final` checkpoints, 30 sampled episodes per seed):
 marks controllers that have no action distribution to sample (World Models,
 the GA, and the Q-learners); they are reported deterministically only.
 
-**What the measurements show.**
+**What the measurements show.** (Numbers recomputed from `evals/rebench/` on
+2026-11-15; PROJECT_STATUS §4bd lists what changed since the first write-up.)
 
 1. **Reaching the flagpole once during training is not learning to clear.**
-   All 14 completed PPO/RecurrentPPO arms touched the flagpole during training
-   (first clear between step 8,808 and step 51,700), but their stochastic
-   policies clear 0–3 of 30 episodes, 14 clears in 840 episodes over the 28
-   checkpoints.
-2. **The argmax policies converge to two failure points.** Of those 28
+   All 14 PPO/RecurrentPPO arms touched the flagpole during training
+   (first clear between step 8,808 and step 51,700), but their seed-0
+   stochastic policies clear 0–3 of 30 episodes: 12 clears in 840 episodes over
+   the 28 checkpoints. Over all checkpoints including the extra seeds the
+   maximum is 5 of 30 (PPO NatureCNN, seed 2, `final`).
+2. **The argmax policies converge to two failure points.** Of the 28 seed-0
    checkpoints, 21 die deterministically at 1,250.5 px (step 89) and 5 at
    336.5 px (step 36); one stalls at 88.0 px. The only gradient-trained
    deterministic clear is RecurrentPPO IMPALA + CURL (`final`, 4,028.0 px in 209
-   steps).
-3. **Within one seed, the architectures are mostly not separable.** The
-   stochastic means span 991.6–1,854.3 px, and 23 of the 28 checkpoint
-   confidence intervals contain the grand mean (1,312.9 px). The historical
-   claims that SPR beats CURL and DrQ (§6 note 3) and that RAM+Geometry leads
-   (§9 note 3) are not reproduced as separations here. With one training seed
-   per arm, a ranking between the middle rows would be over-interpretation.
+   steps). For two checkpoints the mechanism was traced
+   (`evals/collapse_trace_*.json`, `tools/trace_collapse.py`): NatureCNN
+   seed 2 `best` picks the dash-jump action on 89 of 89 steps, lands at
+   1,056.0 px and takes off straight into the pit at ~1,216–1,248 px; IMPALA+CURL
+   `final` picks LEFT three times (steps 52, 59, 60), lands at 1,042.9 px
+   instead, and its next jump clears that pit. Two checkpoints do not
+   establish why the other 26 fail.
+3. **The architectures are mostly not separable.** The seed-0 stochastic means
+   span 991.6–1,854.3 px, and 23 of 28 checkpoint intervals contain the grand
+   mean (1,313.9 px). Training-seed variance is large: the seed means of PPO
+   NatureCNN are 1,854 / 1,763 / 2,523 px (sd 415 px, 95% CI half-width
+   about 1,030 px for the mean). Against CURL and RAM-23 its three seed means
+   differ with Welch p = 0.066 and 0.096, which is not significant at 0.05
+   and uncorrected for the comparisons. Only five arms have 2–3 seeds; the
+   IMPALA+CURL arm, the one deterministic gradient clear, has one. The
+   historical claims that SPR beats CURL and DrQ (§6 note 3) and that
+   RAM+Geometry leads (§9 note 3) are not reproduced as separations.
 4. **`best` is not better than `final`.** The training max-x record is a
    lucky exploratory episode: the `final` checkpoint has the higher stochastic
-   mean in 12 of 14 arms.
-5. **Evolution on a deterministic start reaches a deterministic clear.** Both
-   World Models controllers clear 1-1 under argmax (GA 4,028.0 px, 248 steps;
-   sep-CMA-ES 4,032.0 px, 233 steps). Their fitness is measured on the same
-   deterministic savestate they are evaluated on, so this is a replay of an
-   evolved trajectory, as for the 4ao genetic MLP (4,020.0 px, re-measured
-   here). It is not evidence of robustness: an argmax controller has no
-   stochastic test, and other starts were not measured.
+   mean in 12 of 14 seed-0 arms.
+5. **The World Models argmax clears depended on the stored first frame.**
+   Measured first (4az) with the reference savestate's stored, miscoloured
+   first frame, GA cleared in 248 steps and sep-CMA-ES in 233. When only the
+   first pixel observation is rendered by the core instead (4bb), both die:
+   GA at 353.9 px (34 steps) and sep-CMA-ES at 1,250.5 px (82 steps). The
+   table above shows the current numbers. These controllers were evolved in
+   an environment that served the stored frame at every reset, so their
+   trajectories were fitted to it. They have no sampled test, and no other
+   start was measured. The 4ao genetic MLP (RAM observations) still clears in
+   206 steps.
 6. **The references reproduce.** The genetic MLP (4,020.0 px clear), IQN
    (2,913.0 px), Rainbow (2,996.8 px) and the visual GA (2,566.5 px) match their
    published deterministic values under this evaluator. IQN's three argmax
    replays are not identical (its quantile fractions are sampled); the first is
    reported.
-7. **The causal transformer did not finish training on either seed.** With
-   unchanged code, the PPO update produced NaN logits after 29,584 (seed 0)
-   and 26,916 (seed 1) logged steps. Only their `best` checkpoints exist:
-   0/30 stochastic clears each, at 1,017.6 and 1,057.9 px mean. A possible
-   contributor, not established as the cause, is that the wrapper attends over
-   a 16-step window while acting but over the whole sequence when PPO
-   re-computes log-probabilities (PROJECT_STATUS §4az).
+7. **The causal transformer trained to 100k steps once its attention backward
+   was fixed.** The 4az runs diverged to NaN at 29,584 and 26,916 logged steps.
+   Autograd anomaly mode located the first NaN in
+   `ScaledDotProductEfficientAttentionBackward0`, the CUDA memory-efficient
+   attention kernel; a run with only the windowed training pass and no dropout
+   still diverged (18,408 steps), and adding the plain `math` attention
+   backend let seeds 0 and 1 finish (`src/transformer_policy.py`,
+   `tests/test_transformer_window.py`). Their stochastic means are 1,322.4 and
+   1,251.4 px (`final`), 0 clears in 120 sampled episodes. The 4az rows
+   marked "(seed 0/1)" are the diverged runs. The three changes (windowed
+   pass, no dropout, math backend) were made together, so which of them is
+   necessary was not isolated beyond "the first two alone were not enough".
 
-**Not re-run, with the reason.** NE-Dreamer (vendored `nedreamer/`) pins torch
-2.8.0, torchrl 0.9.2, tensordict 0.9.1 and hydra-core 1.3.2. None of these is
-installed in this venv, and installing them would replace the pinned
-torch 2.5.1 that the gates are verified on. Its vendored env config also uses
-`action_repeat: 4`, but the wrapper does not repeat actions, so the trainer counts 4 steps
-per real env step. A run with `env.steps=1e5` and that config therefore takes 25k real
-env steps. How the historical row was launched is not recorded, so its real budget
-is unknown. An opt-in v2 env
-(`NEDREAMER_MARIO_V2=1`, episode log `NEDREAMER_EPLOG=<file>`) is in
-`src/nedreamer_env_wrapper.py` for a run in a separate venv with
-`env.action_repeat=1`. DreamerV3 via SheepRL (§5) is likewise not installed
-(`import sheeprl` fails). Both remain historical-only rows.
+**Not in the table.** NE-Dreamer ran in a separate environment
+(`.venv-nedreamer`: torch 2.8.0+cu126, torchrl 0.9.2, tensordict 0.9.1,
+hydra-core 1.3.2) with the v2 env (`NEDREAMER_MARIO_V2=1`) and
+`env.action_repeat=1`; the vendored config's `action_repeat: 4` would have run
+only a quarter of the real steps, and how the historical row was launched is
+not recorded. The training run ended with a DeSmuME access violation inside
+`desmume_cycle` after 480 episodes and 97,752 env steps. Its episode log
+(`out/rebench/nedreamer/run_episodes.jsonl`) records 101 cleared episodes
+*during training*, with a sampling policy and an exploration schedule, so it
+does not compare with the 30-episode evaluations above. No checkpoint was
+saved, so no argmax or sampled evaluation under this protocol exists, and its
+`metrics.jsonl` stops at step 21,438 for a reason not identified. DreamerV3 via
+SheepRL (§5) is not installed (`import sheeprl` fails). Both remain
+historical-only rows.
 
 **Reference state vs ROM-built state.** The table was measured on the
-reference 1-1 savestate. On the state rebuilt from the ROM (§4ba), 30 of these
-39 evaluations are identical episode by episode, including every RAM and graph
-arm. Nine pixel evaluations differ because the reference file stores a stale,
-miscoloured first frame. The largest difference: World Models GA dies at
-2,913.5 px instead of clearing. The ROM-built measurements are in
-`evals/rebench_rom/` and `evals/rom_state_equivalence.json`.
+reference 1-1 savestate. On the state rebuilt from the ROM (§4ba, §4bb), 34 of
+these 39 evaluations are identical episode by episode, including every RAM and
+graph arm. Five pixel evaluations differ (PPO NatureCNN `best`/`final`,
+the 4as NatureCNN reference, IMPALA+CURL `best`/`final`; 1 to 17 of 33
+episodes each). The built state is outcome-equivalent, not bit-identical:
+RAM observations differ slightly in the camera term from step 16 and a few
+HUD pixels from step 18. The ROM-built measurements are in `evals/rebench_rom/`
+and `evals/rom_state_equivalence.json`.
 
-**Limits.** These are single-seed results under shared, untuned
-hyper-parameters on a single start state, at a 100k budget. The RAM arms use
+**Limits.** These are seed-0 results (two to three seeds for five arms)
+under shared, untuned hyper-parameters on a single start state, at a 100k
+budget. The RAM arms use
 the 30-step stall rule, while the earlier potential-reward RAM scripts
 (4ao–4ar) used 25. Training seeds were fixed, but bit-exact reproduction of
 training was not tested, and GPU kernels and subprocess timing may vary. The

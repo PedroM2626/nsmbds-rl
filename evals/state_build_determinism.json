@@ -1,0 +1,160 @@
+{
+ "schema": 1,
+ "a": "scratch/built2",
+ "b": "scratch/det",
+ "courses": {
+  "1-1": {
+   "bytes_total": 11162372,
+   "bytes_differing": 544,
+   "chunks_differing": {
+    "4": 5,
+    "61": 533,
+    "130": 6
+   },
+   "main_ram_words_differing": 2,
+   "files_identical": false
+  },
+  "1-2": {
+   "bytes_total": 11162372,
+   "bytes_differing": 587,
+   "chunks_differing": {
+    "4": 5,
+    "61": 577,
+    "130": 5
+   },
+   "main_ram_words_differing": 2,
+   "files_identical": false
+  },
+  "2-1": {
+   "bytes_total": 11162372,
+   "bytes_differing": 513,
+   "chunks_differing": {
+    "4": 5,
+    "61": 502,
+    "130": 6
+   },
+   "main_ram_words_differing": 2,
+   "files_identical": false
+  },
+  "3-1": {
+   "bytes_total": 11162372,
+   "bytes_differing": 532,
+   "chunks_differing": {
+    "4": 5,
+    "61": 522,
+    "130": 5
+   },
+   "main_ram_words_differing": 2,
+   "files_identical": false
+  },
+  "3-1_main": {
+   "bytes_total": 11162372,
+   "bytes_differing": 459,
+   "chunks_differing": {
+    "4": 5,
+    "61": 448,
+    "130": 6
+   },
+   "main_ram_words_differing": 2,
+   "files_identical": false
+  },
+  "4-1": {
+   "bytes_total": 11162372,
+   "bytes_differing": 541,
+   "chunks_differing": {
+    "4": 5,
+    "61": 531,
+    "130": 5
+   },
+   "main_ram_words_differing": 2,
+   "files_identical": false
+  },
+  "5-1": {
+   "bytes_total": 11176781,
+   "bytes_differing": 550,
+   "chunks_differing": {
+    "4": 5,
+    "61": 539,
+    "130": 6
+   },
+   "main_ram_words_differing": 2,
+   "files_identical": false
+  },
+  "6-1": {
+   "bytes_total": 11162372,
+   "bytes_differing": 514,
+   "chunks_differing": {
+    "4": 5,
+    "61": 503,
+    "130": 6
+   },
+   "main_ram_words_differing": 2,
+   "files_identical": false
+  },
+  "7-1": {
+   "bytes_total": 11162372,
+   "bytes_differing": 493,
+   "chunks_differing": {
+    "4": 5,
+    "61": 482,
+    "130": 6
+   },
+   "main_ram_words_differing": 2,
+   "files_identical": false
+  },
+  "8-1": {
+   "bytes_total": 11162372,
+   "bytes_differing": 516,
+   "chunks_differing": {
+    "4": 5,
+    "61": 506,
+    "130": 5
+   },
+   "main_ram_words_differing": 2,
+   "files_identical": false
+  }
+ },
+ "provenance": {
+  "schema": 1,
+  "recorded_at_utc": "2026-11-15T16:49:18+00:00",
+  "git": {
+   "commit": "1dbb5fe7a4a96a8e34e94199e8057bbd3c67ea6e",
+   "dirty": true
+  },
+  "files": {
+   "rom": {
+    "path": "data/0479 - New Super Mario Bros. (Europe) (En,Fr,De,Es,It).nds",
+    "sha1": "b0f7886720e842ed922569e1bb5c39c0fa090331",
+    "bytes": 33554432
+   },
+   "state": {
+    "path": null,
+    "sha1": null,
+    "bytes": null
+   }
+  },
+  "python": "3.11.9",
+  "platform": "Windows-10-10.0.26200-SP0",
+  "packages": {
+   "numpy": "2.4.6",
+   "torch": "2.5.1+cu121",
+   "torchvision": null,
+   "py-desmume": "0.0.9",
+   "gymnasium": "0.29.1",
+   "stable-baselines3": "2.2.1",
+   "sb3-contrib": "2.2.1",
+   "opencv-python": "5.0.0.93",
+   "ndspy": "4.2.0",
+   "mlflow": "2.11.1",
+   "tensorboard": "2.21.0",
+   "sheeprl": null
+  },
+  "argv": [
+   "state_build_diff.py",
+   "scratch/built2",
+   "scratch/det",
+   "--out",
+   "evals/state_build_determinism.json"
+  ]
+ }
+}
