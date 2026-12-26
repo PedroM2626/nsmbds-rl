@@ -34,7 +34,7 @@ def main():
     ap.add_argument("--num-envs", type=int, default=4)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--device", default=None, help="default: cuda for pixel arms, cpu otherwise")
-    ap.add_argument("--backend", default="desmume", choices=["desmume", "noods"])
+    ap.add_argument("--backend", default="desmume", choices=["desmume", "noods", "melonds"])
     ap.add_argument("--skip-render", action="store_true",
                     help="skip GPU rendering on RAM arms (exact RAM parity on DeSmuME, native frame_skip on NooDS)")
     args = ap.parse_args()

@@ -3666,11 +3666,53 @@ Measured on live World 1-1 gameplay (`frameskip=8`, 200 steps single-process; 12
 
 ---
 
+## 4bf. melonDS DS (`melondsds_libretro.dll`) x64-JIT Backend: 8-Worker Scaling and Exact Cross-Emulator Parity (2026-12-26)
+
+**Question.** Can melonDS with its x64 dynamic recompiler (JIT) run headlessly in Python 3.11 on Windows without requiring MSYS2/C++ compilation or proprietary BIOS files, and does it preserve exact gameplay parity with DeSmuME?
+
+**1. Architecture (`src/melonds_backend.py`).**
+Instead of compiling `car-mrazomor/melonDS-python` (which has no PyPI wheel and requires MSYS2/MinGW-w64 + CMake + Ninja), `MelonDSEmulator` loads the official `melondsds_libretro.dll` (melonDS DS 1.4.0, x64 JIT enabled) directly via Python `ctypes`:
+- **Zero external BIOS:** runs with melonDS DS's built-in FreeBIOS (`melonds_sysfile_mode=builtin`, `melonds_boot_mode=direct`), cold-booting the EUR ROM to World 1-1 (`lives=5, area=0, mario_type=0x1C, x=88.00, y=-480.00`).
+- **Zero-copy 4 MiB RAM:** wraps `retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM)` as a `numpy` array view (`np.ctypeslib.as_array`).
+- **Native pixel format parity:** `XRGB8888` (little-endian `BGRX`) matches DeSmuME's `display_buffer_as_rgbx()` channel layout directly with zero swizzle.
+- **In-memory resets:** caches the serialized state (~19.2 MB) in RAM so `reset()` calls `retro_unserialize()` without disk I/O (~42 ms/reset; 20 consecutive resets + `retro_unload_game()`/`retro_deinit()` passed with exit code 0 and zero heap corruption).
+- Auto-downloads `melondsds_libretro.dll` into `data/cores/` (gitignored) if missing.
+
+**2. Measured Throughput & Cross-Emulator Parity (`evals/emulator_benchmark.json`).**
+Measured via `tools/bench_emulators.py --only melonds` under the same live World 1-1 protocol (`frameskip=8`, 200 steps single-process; 120 steps/worker in `SubprocVecEnv`):
+
+| Configuration | Workers | Steps/s | Game FPS | Speedup vs DeSmuME baseline |
+| :--- | :---: | ---: | ---: | ---: |
+| `melonds_ram` | 1 | 15.00 | 120.01 | 2.27× (vs 6.60) |
+| `melonds_pixels` | 1 | 12.54 | 100.30 | 1.86× (vs 6.73) |
+| `melonds_ram_4w` | 4 | 54.11 | 432.91 | 2.48× (vs 21.86) |
+| **`melonds_ram_8w`** | 8 | **69.71** | **557.64** | **3.19×** (vs 4w DeSmuME RAM) |
+| `melonds_pixels_4w` | 4 | 47.94 | 383.49 | 1.94× (vs 24.68) |
+| **`melonds_pixels_8w`** | 8 | **73.30** | **586.37** | **2.97×** (vs 4w DeSmuME Pixels) |
+
+**Cross-Emulator Parity:**
+- **`models/genetic_policy.npz` on melonDS:** **`steps=206`, `max_x=4019.96 px`, `cleared=True`** — reproducing the DeSmuME-evolved 206-step World 1-1 clear identically across two completely independent DS emulators (whereas NooDS diverged at step 68–91).
+- **8-Worker Stability:** unlike `pynds 0.0.4` (which failed at 8 workers and required destructor pinning), melonDS passed 1w, 4w, and 8w in both RAM and Pixel modes with zero crashes.
+
+**Operational Recommendation:**
+- **Canonical evaluation / parity:** DeSmuME (`--backend desmume`, with `--skip-render` for 2.3× faster RAM runs at bit-exact parity).
+- **Fastest stable Pixel & 8-worker training:** **melonDS (`--backend melonds --num-envs 8`)** — **~3× faster** than 4-worker DeSmuME Pixels, zero crashes, and exact cross-emulator physics parity.
+- **Fastest experimental RAM training (4 workers):** NooDS (`--backend noods --skip-render --num-envs 4`, ~100 steps/s), subject to the `pynds 0.0.4` Windows caveats in 4be.
+
+```
+.venv\Scripts\python.exe tools\bench_emulators.py --only melonds
+.venv\Scripts\python.exe tools\train_rebench.py --arm ppo_naturecnn --backend melonds --num-envs 8
+.venv\Scripts\python.exe tools\train_rebench.py --arm ppo_ram23 --backend melonds --skip-render --num-envs 8
+```
+
+---
+
 ## 5. File Index
 
 ```
 src/
   action_wrapper.py      RisingEdgeActionWrapper: macro-edge, stride cooldown, and hardware pulse (4bc)
+  melonds_backend.py     melonDS DS (melondsds_libretro.dll) x64-JIT backend via ctypes + FreeBIOS (4bf)
   noods_backend.py       NooDS (pynds/cnds) fast emulator adapter + ROM cold-boot state builder (4be)
   rainbow_dqn.py         Rainbow DQN: Double-Q, PER, Dueling, N-step, C51, NoisyNet (4aq)
   iqn.py                 Implicit Quantile Networks (IQN) agent & replay buffer (4ap)

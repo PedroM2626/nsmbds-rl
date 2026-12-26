@@ -140,6 +140,12 @@ class _EnvFactory:
             noods_backend.ensure_noods_state(state, rom)
             return make_env(self.obs_kind, rom, state,
                             backend="noods", skip_render=self.skip_render)
+        elif self.backend == "melonds":
+            import melonds_backend
+            state = melonds_backend.default_melonds_state_path(state)
+            melonds_backend.ensure_melonds_state(state, rom)
+            return make_env(self.obs_kind, rom, state,
+                            backend="melonds", skip_render=self.skip_render)
         else:
             import cold_boot
             cold_boot.ensure_state(state, rom)   # built from the ROM if missing (4ba)

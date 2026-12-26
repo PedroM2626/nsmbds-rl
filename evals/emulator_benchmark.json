@@ -66,6 +66,28 @@
       "elapsed_s": 11.9213,
       "steps_per_s": 16.78,
       "game_fps": 134.21
+    },
+    "melonds_ram": {
+      "backend": "melonds",
+      "obs_kind": "ram23",
+      "skip_render": true,
+      "workers": 1,
+      "steps": 200,
+      "frames": 1600,
+      "elapsed_s": 13.3327,
+      "steps_per_s": 15.0,
+      "game_fps": 120.01
+    },
+    "melonds_pixels": {
+      "backend": "melonds",
+      "obs_kind": "pixels",
+      "skip_render": false,
+      "workers": 1,
+      "steps": 200,
+      "frames": 1600,
+      "elapsed_s": 15.9518,
+      "steps_per_s": 12.54,
+      "game_fps": 100.3
     }
   },
   "parallel_subproc": {
@@ -131,6 +153,50 @@
     "noods_pixels_8w": {
       "error": "subprocess exited with code 1",
       "returncode": 1
+    },
+    "melonds_ram_4w": {
+      "backend": "melonds",
+      "obs_kind": "ram23",
+      "skip_render": true,
+      "workers": 4,
+      "steps": 480,
+      "frames": 3840,
+      "elapsed_s": 8.8702,
+      "steps_per_s": 54.11,
+      "game_fps": 432.91
+    },
+    "melonds_ram_8w": {
+      "backend": "melonds",
+      "obs_kind": "ram23",
+      "skip_render": true,
+      "workers": 8,
+      "steps": 960,
+      "frames": 7680,
+      "elapsed_s": 13.7723,
+      "steps_per_s": 69.71,
+      "game_fps": 557.64
+    },
+    "melonds_pixels_4w": {
+      "backend": "melonds",
+      "obs_kind": "pixels",
+      "skip_render": false,
+      "workers": 4,
+      "steps": 480,
+      "frames": 3840,
+      "elapsed_s": 10.0133,
+      "steps_per_s": 47.94,
+      "game_fps": 383.49
+    },
+    "melonds_pixels_8w": {
+      "backend": "melonds",
+      "obs_kind": "pixels",
+      "skip_render": false,
+      "workers": 8,
+      "steps": 960,
+      "frames": 7680,
+      "elapsed_s": 13.0974,
+      "steps_per_s": 73.3,
+      "game_fps": 586.37
     }
   },
   "parity": {
@@ -184,14 +250,24 @@
         "final_x_px": 1137.832,
         "total_reward": 385.344141,
         "cleared": false
+      },
+      "melonds": {
+        "policy": "models/genetic_policy.npz",
+        "backend": "melonds",
+        "skip_render": true,
+        "steps": 206,
+        "max_x_px": 4019.9568,
+        "final_x_px": 4019.9568,
+        "total_reward": 1665.526172,
+        "cleared": true
       }
     }
   },
   "provenance": {
     "schema": 1,
-    "recorded_at_utc": "2026-12-26T05:28:24+00:00",
+    "recorded_at_utc": "2026-12-26T05:43:37+00:00",
     "git": {
-      "commit": "afb00e819cbc0b5f7f5ddb5ea98e46f1d59fa6e4",
+      "commit": "5bc51492e0d34e3fd42288f94d6f9de13a308545",
       "dirty": true
     },
     "files": {
@@ -223,7 +299,9 @@
       "sheeprl": null
     },
     "argv": [
-      "bench_emulators.py"
+      "bench_emulators.py",
+      "--only",
+      "melonds"
     ],
     "pynds": "0.0.4"
   }

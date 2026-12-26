@@ -48,8 +48,8 @@ class MarioRamEnv(gym.Env):
     def __init__(self, rom_path=ROM, state_path=STATE, max_steps=MAX_STEPS, geo=False,
                  course_name="course/A01_1.bin", backend="desmume", skip_render=False):
         super().__init__()
-        if backend not in ("desmume", "noods"):
-            raise ValueError(f"Unknown backend {backend!r}: use 'desmume' or 'noods'")
+        if backend not in ("desmume", "noods", "melonds"):
+            raise ValueError(f"Unknown backend {backend!r}: use 'desmume', 'noods', or 'melonds'")
         self.backend = backend
         self.skip_render = bool(skip_render)
         self.rom_path = paths.resolve(rom_path)
@@ -88,6 +88,14 @@ class MarioRamEnv(gym.Env):
                     self.state_path = noods_backend.default_noods_state_path(self.state_path)
                 noods_backend.ensure_noods_state(self.state_path, self.rom_path)
                 self.emu = noods_backend.NooDSEmulator()
+                self.emu.open(self.rom_path)
+                self.emu.savestate.load_file(self.state_path)
+            elif self.backend == "melonds":
+                import melonds_backend
+                if not self.state_path.endswith(".melonds"):
+                    self.state_path = melonds_backend.default_melonds_state_path(self.state_path)
+                melonds_backend.ensure_melonds_state(self.state_path, self.rom_path)
+                self.emu = melonds_backend.MelonDSEmulator()
                 self.emu.open(self.rom_path)
                 self.emu.savestate.load_file(self.state_path)
             else:
@@ -216,7 +224,7 @@ class MarioRamEnv(gym.Env):
     def _cycle_frames(self, n_frames):
         """Advance `n_frames` emulator cycles, respecting `skip_render` and `on_cycle`."""
         cb = getattr(self, "on_cycle", None)
-        if self.backend == "noods":
+        if self.backend in ("noods", "melonds"):
             self.emu.step_frames(n_frames, skip_render=self.skip_render, on_cycle=cb)
             return
         skip_gpu = self.skip_render and cb is None
