@@ -92,48 +92,65 @@ class PixelsOnly(gym.ObservationWrapper):
         return obs["pixels"]
 
 
-def _base_env(obs_kind, rom, state):
+def _base_env(obs_kind, rom, state, backend="desmume", skip_render=False):
     if obs_kind == "pixels":
         from dual_obs_env import DualObsEnv
-        return PixelsOnly(DualObsEnv(rom_path=rom, state_path=state, pixel_size=84))
+        return PixelsOnly(DualObsEnv(rom_path=rom, state_path=state, pixel_size=84,
+                                     backend=backend))
     if obs_kind == "ram17":
         from ram_env import MarioRamEnv
-        return MarioRamEnv(rom_path=rom, state_path=state, geo=False)
+        return MarioRamEnv(rom_path=rom, state_path=state, geo=False,
+                           backend=backend, skip_render=skip_render)
     if obs_kind == "ram23":
         from ram_env import MarioRamEnv
-        return MarioRamEnv(rom_path=rom, state_path=state, geo=True)
+        return MarioRamEnv(rom_path=rom, state_path=state, geo=True,
+                           backend=backend, skip_render=skip_render)
     if obs_kind == "graph":
         from graph_env import MarioGraphEnv
         return MarioGraphEnv(rom_path=rom, state_path=state)
     raise ValueError(obs_kind)
 
 
-def make_env(obs_kind, rom=paths.ROM_REL, state=paths.STATE_REL):
+def make_env(obs_kind, rom=paths.ROM_REL, state=paths.STATE_REL,
+             backend="desmume", skip_render=False):
     """One potential-reward env in THIS process (one DeSmuME per process)."""
-    return SimpleRewardPixelEnv(_base_env(obs_kind, rom, state), stall_limit=STALL_LIMIT)
+    return SimpleRewardPixelEnv(
+        _base_env(obs_kind, rom, state, backend=backend, skip_render=skip_render),
+        stall_limit=STALL_LIMIT,
+    )
 
 
 class _EnvFactory:
     """Picklable SubprocVecEnv thunk: private ROM/state copies per worker
     (the June trainers' Windows file-sharing workaround) + staggered init."""
 
-    def __init__(self, obs_kind, rank):
+    def __init__(self, obs_kind, rank, backend="desmume", skip_render=False):
         self.obs_kind, self.rank = obs_kind, rank
+        self.backend, self.skip_render = backend, skip_render
 
     def __call__(self):
         os.environ["CUDA_VISIBLE_DEVICES"] = ""
         torch.set_num_threads(1)
-        time.sleep(self.rank * 1.5)
+        if self.backend == "desmume":
+            time.sleep(self.rank * 1.5)
         rom, state = paths.resolve(paths.ROM_REL), paths.resolve(paths.STATE_REL)
-        import cold_boot
-        cold_boot.ensure_state(state, rom)   # built from the ROM if missing (4ba)
+        if self.backend == "noods":
+            import noods_backend
+            state = noods_backend.default_noods_state_path(state)
+            noods_backend.ensure_noods_state(state, rom)
+            return make_env(self.obs_kind, rom, state,
+                            backend="noods", skip_render=self.skip_render)
+        else:
+            import cold_boot
+            cold_boot.ensure_state(state, rom)   # built from the ROM if missing (4ba)
         tmp = tempfile.gettempdir()
-        tag = f"rebench_{self.obs_kind}_{self.rank}_{os.getpid()}"
+        tag = f"rebench_{self.backend}_{self.obs_kind}_{self.rank}_{os.getpid()}"
         t_rom = os.path.join(tmp, tag + os.path.splitext(rom)[1])
         t_st = os.path.join(tmp, tag + os.path.splitext(state)[1])
         shutil.copy2(rom, t_rom)
         shutil.copy2(state, t_st)
-        env = make_env(self.obs_kind, t_rom, t_st)
+        env = make_env(self.obs_kind, t_rom, t_st,
+                       backend=self.backend, skip_render=self.skip_render)
         inner_close = env.close
 
         def _close():
@@ -149,9 +166,10 @@ class _EnvFactory:
         return env
 
 
-def make_vec_env(obs_kind, n_envs):
+def make_vec_env(obs_kind, n_envs, backend="desmume", skip_render=False):
     from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
-    fns = [_EnvFactory(obs_kind, i) for i in range(n_envs)]
+    fns = [_EnvFactory(obs_kind, i, backend=backend, skip_render=skip_render)
+           for i in range(n_envs)]
     if n_envs == 1:
         return DummyVecEnv(fns)
     return SubprocVecEnv(fns, start_method="spawn")

@@ -1,0 +1,230 @@
+{
+  "benchmark": "emulator_acceleration_w11",
+  "single_process": {
+    "desmume_ram_baseline": {
+      "backend": "desmume",
+      "obs_kind": "ram23",
+      "skip_render": false,
+      "workers": 1,
+      "steps": 200,
+      "frames": 1600,
+      "elapsed_s": 30.2812,
+      "steps_per_s": 6.6,
+      "game_fps": 52.84
+    },
+    "desmume_ram_skip_render": {
+      "backend": "desmume",
+      "obs_kind": "ram23",
+      "skip_render": true,
+      "workers": 1,
+      "steps": 200,
+      "frames": 1600,
+      "elapsed_s": 13.1979,
+      "steps_per_s": 15.15,
+      "game_fps": 121.23
+    },
+    "desmume_pixels": {
+      "backend": "desmume",
+      "obs_kind": "pixels",
+      "skip_render": false,
+      "workers": 1,
+      "steps": 200,
+      "frames": 1600,
+      "elapsed_s": 29.7017,
+      "steps_per_s": 6.73,
+      "game_fps": 53.87
+    },
+    "noods_ram_full": {
+      "backend": "noods",
+      "obs_kind": "ram23",
+      "skip_render": false,
+      "workers": 1,
+      "steps": 200,
+      "frames": 1600,
+      "elapsed_s": 13.0368,
+      "steps_per_s": 15.34,
+      "game_fps": 122.73
+    },
+    "noods_ram_skip_render": {
+      "backend": "noods",
+      "obs_kind": "ram23",
+      "skip_render": true,
+      "workers": 1,
+      "steps": 200,
+      "frames": 1600,
+      "elapsed_s": 7.2416,
+      "steps_per_s": 27.62,
+      "game_fps": 220.95
+    },
+    "noods_pixels": {
+      "backend": "noods",
+      "obs_kind": "pixels",
+      "skip_render": false,
+      "workers": 1,
+      "steps": 200,
+      "frames": 1600,
+      "elapsed_s": 11.9213,
+      "steps_per_s": 16.78,
+      "game_fps": 134.21
+    }
+  },
+  "parallel_subproc": {
+    "desmume_ram_baseline_4w": {
+      "backend": "desmume",
+      "obs_kind": "ram23",
+      "skip_render": false,
+      "workers": 4,
+      "steps": 480,
+      "frames": 3840,
+      "elapsed_s": 21.9588,
+      "steps_per_s": 21.86,
+      "game_fps": 174.87
+    },
+    "desmume_ram_skip_render_4w": {
+      "backend": "desmume",
+      "obs_kind": "ram23",
+      "skip_render": true,
+      "workers": 4,
+      "steps": 480,
+      "frames": 3840,
+      "elapsed_s": 9.385,
+      "steps_per_s": 51.15,
+      "game_fps": 409.16
+    },
+    "desmume_pixels_4w": {
+      "backend": "desmume",
+      "obs_kind": "pixels",
+      "skip_render": false,
+      "workers": 4,
+      "steps": 480,
+      "frames": 3840,
+      "elapsed_s": 19.446,
+      "steps_per_s": 24.68,
+      "game_fps": 197.47
+    },
+    "noods_ram_skip_render_4w": {
+      "backend": "noods",
+      "obs_kind": "ram23",
+      "skip_render": true,
+      "workers": 4,
+      "steps": 480,
+      "frames": 3840,
+      "elapsed_s": 4.8196,
+      "steps_per_s": 99.59,
+      "game_fps": 796.74
+    },
+    "noods_ram_skip_render_8w": {
+      "error": "subprocess exited with code 1",
+      "returncode": 1
+    },
+    "noods_pixels_4w": {
+      "backend": "noods",
+      "obs_kind": "pixels",
+      "skip_render": false,
+      "workers": 4,
+      "steps": 480,
+      "frames": 3840,
+      "elapsed_s": 8.6856,
+      "steps_per_s": 55.26,
+      "game_fps": 442.11
+    },
+    "noods_pixels_8w": {
+      "error": "subprocess exited with code 1",
+      "returncode": 1
+    }
+  },
+  "parity": {
+    "desmume_skip_render_reflex": {
+      "steps": 245,
+      "published_steps": 245,
+      "total_reward": 1663.087402343757,
+      "published_reward": 1663.087402343757,
+      "final_abs_px": 4020.6328125,
+      "published_final_abs_px": 4020.6328125,
+      "cleared": true,
+      "exact_match": true
+    },
+    "genetic_policy_w11": {
+      "desmume_baseline": {
+        "policy": "models/genetic_policy.npz",
+        "backend": "desmume",
+        "skip_render": false,
+        "steps": 206,
+        "max_x_px": 4019.9568,
+        "final_x_px": 4019.9568,
+        "total_reward": 1665.526172,
+        "cleared": true
+      },
+      "desmume_skip_render": {
+        "policy": "models/genetic_policy.npz",
+        "backend": "desmume",
+        "skip_render": true,
+        "steps": 206,
+        "max_x_px": 4019.9568,
+        "final_x_px": 4019.9568,
+        "total_reward": 1665.526172,
+        "cleared": true
+      },
+      "noods_full": {
+        "policy": "models/genetic_policy.npz",
+        "backend": "noods",
+        "skip_render": false,
+        "steps": 91,
+        "max_x_px": 1521.425,
+        "final_x_px": 1521.425,
+        "total_reward": 540.029102,
+        "cleared": false
+      },
+      "noods_skip_render": {
+        "policy": "models/genetic_policy.npz",
+        "backend": "noods",
+        "skip_render": true,
+        "steps": 68,
+        "max_x_px": 1137.832,
+        "final_x_px": 1137.832,
+        "total_reward": 385.344141,
+        "cleared": false
+      }
+    }
+  },
+  "provenance": {
+    "schema": 1,
+    "recorded_at_utc": "2026-12-26T05:28:24+00:00",
+    "git": {
+      "commit": "afb00e819cbc0b5f7f5ddb5ea98e46f1d59fa6e4",
+      "dirty": true
+    },
+    "files": {
+      "rom": {
+        "path": "data/0479 - New Super Mario Bros. (Europe) (En,Fr,De,Es,It).nds",
+        "sha1": "b0f7886720e842ed922569e1bb5c39c0fa090331",
+        "bytes": 33554432
+      },
+      "state": {
+        "path": "data/0479 - New Super Mario Bros. (Europe) (En,Fr,De,Es,It).ds1",
+        "sha1": "16b5e0124e51e146284fc04940072adf3fdb9c0d",
+        "bytes": 2353702
+      }
+    },
+    "python": "3.11.9",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "packages": {
+      "numpy": "2.4.6",
+      "torch": "2.5.1+cu121",
+      "torchvision": null,
+      "py-desmume": "0.0.9",
+      "gymnasium": "0.29.1",
+      "stable-baselines3": "2.2.1",
+      "sb3-contrib": "2.2.1",
+      "opencv-python": "5.0.0.93",
+      "ndspy": "4.2.0",
+      "mlflow": "2.11.1",
+      "tensorboard": "2.21.0",
+      "sheeprl": null
+    },
+    "argv": [
+      "bench_emulators.py"
+    ],
+    "pynds": "0.0.4"
+  }
+}

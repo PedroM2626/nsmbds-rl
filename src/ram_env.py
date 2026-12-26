@@ -46,8 +46,12 @@ class MarioRamEnv(gym.Env):
     metadata = {"render_modes": []}
 
     def __init__(self, rom_path=ROM, state_path=STATE, max_steps=MAX_STEPS, geo=False,
-                 course_name="course/A01_1.bin"):
+                 course_name="course/A01_1.bin", backend="desmume", skip_render=False):
         super().__init__()
+        if backend not in ("desmume", "noods"):
+            raise ValueError(f"Unknown backend {backend!r}: use 'desmume' or 'noods'")
+        self.backend = backend
+        self.skip_render = bool(skip_render)
         self.rom_path = paths.resolve(rom_path)
         self.state_path = paths.resolve(state_path)
         self.max_steps = max_steps
@@ -78,16 +82,27 @@ class MarioRamEnv(gym.Env):
             # Python error, not a crash on exit.
             if not os.path.exists(self.rom_path):
                 raise FileNotFoundError(f"ROM not found: {self.rom_path}")
-            if not os.path.exists(self.state_path):
-                # A canonical state that is missing is rebuilt from the ROM by
-                # a scripted cold boot in a subprocess (src/cold_boot.py, 4ba).
-                import cold_boot
-                cold_boot.ensure_state(self.state_path, self.rom_path)
-            if not os.path.exists(self.state_path):
-                raise FileNotFoundError(f"savestate not found: {self.state_path}")
-            self.emu = DeSmuME()
-            self.emu.open(self.rom_path)
-            self.emu.savestate.load_file(self.state_path)
+            if self.backend == "noods":
+                import noods_backend
+                if not self.state_path.endswith(".noods"):
+                    self.state_path = noods_backend.default_noods_state_path(self.state_path)
+                noods_backend.ensure_noods_state(self.state_path, self.rom_path)
+                self.emu = noods_backend.NooDSEmulator()
+                self.emu.open(self.rom_path)
+                self.emu.savestate.load_file(self.state_path)
+            else:
+                if not os.path.exists(self.state_path):
+                    # A canonical state that is missing is rebuilt from the ROM by
+                    # a scripted cold boot in a subprocess (src/cold_boot.py, 4ba).
+                    import cold_boot
+                    cold_boot.ensure_state(self.state_path, self.rom_path)
+                if not os.path.exists(self.state_path):
+                    raise FileNotFoundError(f"savestate not found: {self.state_path}")
+                self.emu = DeSmuME()
+                self.emu.open(self.rom_path)
+                self.emu.savestate.load_file(self.state_path)
+                if self.skip_render:
+                    self.emu.volume_set(0)
             self.has_emulator = True
         except Exception as e:
             print(f"Failed to initialize emulator: {e}")
@@ -198,6 +213,20 @@ class MarioRamEnv(gym.Env):
         if cb is not None:
             cb()
 
+    def _cycle_frames(self, n_frames):
+        """Advance `n_frames` emulator cycles, respecting `skip_render` and `on_cycle`."""
+        cb = getattr(self, "on_cycle", None)
+        if self.backend == "noods":
+            self.emu.step_frames(n_frames, skip_render=self.skip_render, on_cycle=cb)
+            return
+        skip_gpu = self.skip_render and cb is None
+        for _ in range(n_frames):
+            if skip_gpu:
+                self.emu.skip_next_frame()
+            self.emu.cycle()
+            if cb is not None:
+                cb()
+
     def step(self, action):
         if not self.has_emulator:
             self.episode_steps += 1
@@ -219,9 +248,7 @@ class MarioRamEnv(gym.Env):
             rel_cycles = 2 if is_water else 1
             for k in [k for k in keys if k != Keys.KEY_A]:
                 self.emu.input.keypad_add_key(keymask(k))
-            for _ in range(rel_cycles):
-                self.emu.cycle()
-                self._emit_cycle()
+            self._cycle_frames(rel_cycles)
             for k in [k for k in keys if k != Keys.KEY_A]:
                 self.emu.input.keypad_rm_key(keymask(k))
             skip = max(1, self.frameskip - rel_cycles)
@@ -230,9 +257,7 @@ class MarioRamEnv(gym.Env):
 
         for key in keys:
             self.emu.input.keypad_add_key(keymask(key))
-        for _ in range(skip):
-            self.emu.cycle()
-            self._emit_cycle()
+        self._cycle_frames(skip)
         for key in keys:
             self.emu.input.keypad_rm_key(keymask(key))
 

@@ -3612,11 +3612,66 @@ build. It cannot defend byte identity of the savestates themselves.
 
 ---
 
+## 4be. Emulator Acceleration: DeSmuME Frame-Skip, DLL Audit, and NooDS (`pynds`) Backend (2026-12-26)
+
+**Question.** Can real-emulator training throughput be accelerated substantially without introducing a sim-to-real physics gap (e.g., enabling JIT, disabling GPU rendering in RAM mode, or adding a faster DS core)?
+
+**1. `py-desmume 0.0.9` Binary Audit (`libdesmume.dll`).**
+Inspecting the PE export table of the bundled `libdesmume.dll` (45.3 MB, 80 exported C symbols) confirmed:
+- Although DeSmuME prints the compile banner `DeSmuME 0.9.12 git#0 x64-JIT SSE2`, `desmume_init()` hardcodes `CPU mode: Interpreter` and **no JIT toggle is exported** in the DLL API. Rebuilding `libdesmume.dll` from source is blocked on this host because no C/C++ toolchain (`cl`, `gcc`, `cmake`, `meson`) is installed.
+- The DLL *does* export `desmume_skip_next_frame()`, `desmume_volume_set()`, and `desmume_gpu_set_layer_{main,sub}_enable_state()`.
+
+**2. DeSmuME Optimizations Implemented (`src/ram_env.py`, `src/dual_obs_env.py`).**
+- `MarioRamEnv(..., skip_render=True)` (opt-in, default `False` for full backwards compatibility): mutes audio (`volume_set(0)`) and calls `emu.skip_next_frame()` before every `cycle()` when no `on_cycle` video recorder is attached.
+- `DualObsEnv`: disables all five unused sub-screen GPU layers (`gpu_set_layer_sub_enable_state(0..4, False)`, verified 100% pixel-exact on the top screen) and switches `_pixels()` to `np.frombuffer(...)` to remove a redundant framebuffer copy. Calling `skip_next_frame()` on intermediate frames (7/8) in pixel mode was tested and **rejected** because it altered 70 of 80 rendered frames relative to baseline.
+
+**3. Alternative Core: NooDS Backend (`src/noods_backend.py` via `pynds==0.0.4`).**
+Implemented `NooDSEmulator`, a duck-type adapter matching the `DeSmuME` API subset used by `MarioRamEnv`, `DualObsEnv`, and `RamState` (`--backend noods` in `tools/train_rebench.py`). It translates ARM9 main-RAM bus addresses (`0x02000000..0x023FFFFF` -> 0-based offset), swizzles NooDS RGBA frames to DeSmuME BGRA channel order, and auto-builds `.noods` savestates from the bare ROM via `cold_boot.COURSES`.
+
+**4. Controlled Benchmark & Parity Measurements (`evals/emulator_benchmark.json`).**
+Measured on live World 1-1 gameplay (`frameskip=8`, 200 steps single-process; 120 steps/worker under `SubprocVecEnv`; note: an unrelated background Python process was active on the host during measurement, so absolute values reflect loaded conditions while relative speedups are head-to-head):
+
+| Configuration | Workers | Steps/s | Game FPS | Speedup vs DeSmuME baseline |
+| :--- | :---: | ---: | ---: | ---: |
+| `desmume_ram_baseline` | 1 | 6.60 | 52.84 | 1.00× |
+| **`desmume_ram_skip_render`** | 1 | **15.15** | **121.23** | **2.30×** |
+| `desmume_pixels` | 1 | 6.73 | 53.87 | 1.00× (pixels) |
+| `noods_ram_full` | 1 | 15.34 | 122.73 | 2.32× |
+| **`noods_ram_skip_render`** | 1 | **27.62** | **220.95** | **4.18×** |
+| **`noods_pixels`** | 1 | **16.78** | **134.21** | **2.49×** (pixels) |
+| `desmume_ram_baseline_4w` | 4 | 21.86 | 174.87 | 1.00× |
+| **`desmume_ram_skip_render_4w`** | 4 | **51.15** | **409.16** | **2.34×** |
+| `desmume_pixels_4w` | 4 | 24.68 | 197.47 | 1.00× (pixels) |
+| **`noods_ram_skip_render_4w`** | 4 | **99.59** | **796.74** | **4.56×** |
+| **`noods_pixels_4w`** | 4 | **55.26** | **442.11** | **2.24×** (pixels) |
+| `noods_ram_skip_render_8w` / `noods_pixels_8w` | 8 | error | — | `SubprocVecEnv` spawn exit code 1 |
+
+**Parity Verification:**
+- **DeSmuME `skip_render=True` vs frozen 1-1 reflex contract:** **exact match** (`steps=245`, `total_reward=1663.087402343757`, `final_abs_px=4020.6328125`, `cleared=True`).
+- **DeSmuME `skip_render=True` vs `models/genetic_policy.npz`:** **exact match** (`steps=206`, `max_x=4019.96 px`, `cleared=True`).
+- **NooDS vs `models/genetic_policy.npz`:** `noods_full` reached `1,521.42 px` (91 steps, `cleared=False`); `noods_skip_render` reached `1,137.83 px` (68 steps, `cleared=False`). The open-loop evolved policy does not clear across emulators because of the ~1-frame start-state alignment difference and `frame_skip` timing granularity.
+
+**Measured Caveats of `pynds 0.0.4` (Windows):**
+1. `arm7_hle=1` prevents NSMB DS from booting; kept disabled (`0`).
+2. `frame_skip=7` exhibits a 24× slowdown relative to `frame_skip=3`; `NooDSEmulator.step_frames` chunks skips to `<= 4` frames (`frame_skip <= 3`).
+3. Savestate serialization includes 2D/3D threading state; both build and runtime must use `threaded_2d=False, threaded_3d=False` to avoid heap corruption (`0xc0000374`) on `load_state()`.
+4. `cnds.Nds`'s native C++ destructor (`~Nds()`) access-violates (`0xC0000005`) after `load_state()` on Windows; `NooDSEmulator.destroy()` pins the handle (`Py_IncRef`) so the OS reclaims process memory on exit without invoking `~Nds()`.
+5. **Operational verdict:** DeSmuME `skip_render=True` is **production-ready** (2.3× speedup, 100% bit-exact parity). NooDS (`--backend noods`) is **experimental** (2.2×–4.6× speedup at 4 workers), suitable for fast training exploration, while **DeSmuME remains the canonical evaluation and parity backend**.
+
+```
+.venv\Scripts\python.exe tools\bench_emulators.py
+.venv\Scripts\python.exe tools\train_rebench.py --arm ppo_ram23 --skip-render --num-envs 4
+.venv\Scripts\python.exe tools\train_rebench.py --arm ppo_ram23 --backend noods --skip-render --num-envs 4
+```
+
+---
+
 ## 5. File Index
 
 ```
 src/
   action_wrapper.py      RisingEdgeActionWrapper: macro-edge, stride cooldown, and hardware pulse (4bc)
+  noods_backend.py       NooDS (pynds/cnds) fast emulator adapter + ROM cold-boot state builder (4be)
   rainbow_dqn.py         Rainbow DQN: Double-Q, PER, Dueling, N-step, C51, NoisyNet (4aq)
   iqn.py                 Implicit Quantile Networks (IQN) agent & replay buffer (4ap)
   env.py                 Visual (CNN) environment — pixel-based obs, optical flow reward

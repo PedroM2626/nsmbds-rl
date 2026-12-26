@@ -29,8 +29,14 @@ class DualObsEnv(MarioRamEnv):
     """MarioRamEnv (reward + ram obs + course geometry) + the pixel view."""
 
     def __init__(self, *a, pixel_size=84, fresh_first_frame=True, **k):
+        k.setdefault("skip_render", False)
         super().__init__(*a, geo=True, **k)
         self.pixel_size = pixel_size
+        # Sub-screen layers are unused by the top-screen pixel pipeline; disabling
+        # them on DeSmuME preserves bit-exact top-screen pixels (4be).
+        if self.has_emulator and self.backend == "desmume":
+            for layer in range(5):
+                self.emu.gpu_set_layer_sub_enable_state(layer, False)
         # A savestate stores whatever framebuffer its writer last displayed, and
         # reset() used to return it as the first pixel observation. The 1-1
         # reference state's is a stale, miscoloured frame from DeSmuME 0.9.13's
@@ -51,7 +57,7 @@ class DualObsEnv(MarioRamEnv):
     def _pixels(self):
         if not self.has_emulator:
             return np.zeros((self.pixel_size, self.pixel_size, 1), dtype=np.uint8)
-        frame = np.array(self.emu.display_buffer_as_rgbx(), dtype=np.uint8)
+        frame = np.frombuffer(self.emu.display_buffer_as_rgbx(), dtype=np.uint8)
         frame = frame.reshape((384, 256, 4))[:192, :, :3]
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         resized = cv2.resize(gray, (self.pixel_size, self.pixel_size),

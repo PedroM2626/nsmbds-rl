@@ -34,6 +34,9 @@ def main():
     ap.add_argument("--num-envs", type=int, default=4)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--device", default=None, help="default: cuda for pixel arms, cpu otherwise")
+    ap.add_argument("--backend", default="desmume", choices=["desmume", "noods"])
+    ap.add_argument("--skip-render", action="store_true",
+                    help="skip GPU rendering on RAM arms (exact RAM parity on DeSmuME, native frame_skip on NooDS)")
     args = ap.parse_args()
 
     cfg = rc.ARMS[args.arm]
@@ -48,7 +51,8 @@ def main():
     log_path = os.path.join(rc.EVAL_DIR, f"{tag}_training_log.json")
 
     # Emulators first (AGENTS.md: DeSmuME before any model construction).
-    env = rc.make_vec_env(cfg["obs"], args.num_envs)
+    env = rc.make_vec_env(cfg["obs"], args.num_envs,
+                          backend=args.backend, skip_render=args.skip_render)
     if cfg.get("icm"):
         from icm import ICMVecEnvWrapper
         env = ICMVecEnvWrapper(env, update_freq=8)
